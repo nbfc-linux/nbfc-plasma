@@ -12,39 +12,35 @@ with open(sys.argv[1]) as fh:
 
 response = requests.get(URL)
 response.raise_for_status()
-releases = response.json()
+release = response.json()
 
-DEBIAN = None
-FEDORA = None
-ARCHLINUX = None
-OPENSUSE = None
+TAG = release['tag_name']
 
-TAG = releases['tag_name']
+# (asset name prefix, operating system label, install command)
+FAMILIES = [
+    ('arch-linux-',      'Arch Linux',              'sudo pacman -U ./%s'),
+    ('debian-trixie-',   'Debian Trixie',           'sudo apt install ./%s'),
+    ('debian-bookworm-', 'Debian Bookworm',         'sudo apt install ./%s'),
+    ('ubuntu-resolute-', 'Ubuntu Resolute',         'sudo apt install ./%s'),
+    ('ubuntu-noble-',    'Ubuntu Noble',            'sudo apt install ./%s'),
+    ('ubuntu-jammy-',    'Ubuntu Jammy',            'sudo apt install ./%s'),
+    ('linux-mint-22-',   'Linux Mint 22 (Wilma)',   'sudo apt install ./%s'),
+    ('linux-mint-21-',   'Linux Mint 21 (Vanessa)', 'sudo apt install ./%s'),
+    ('fedora-45-',        'Fedora 45',              'sudo dnf install ./%s'),
+    ('fedora-44-',        'Fedora 44',              'sudo dnf install ./%s'),
+    ('fedora-43-',        'Fedora 43',              'sudo dnf install ./%s'),
+    ('opensuse-',          'OpenSuse (Tumbleweed)',  'sudo zypper install ./%s'),
+]
 
-for release in releases['assets']:
-    name = release['name']
-    url  = release['browser_download_url']
-
-    if name.endswith('.deb'):
-        DEBIAN = (name, url)
-
-    elif name.startswith('fedora-'):
-        FEDORA = (name, url)
-
-    elif name.startswith('opensuse-'):
-        OPENSUSE = (name, url)
-
-    elif name.endswith('pkg.tar.zst'):
-        ARCHLINUX = (name, url)
+rows = []
+for prefix, label, command in FAMILIES:
+    for asset in release['assets']:
+        if asset['name'].startswith(prefix):
+            rows.append('| %s | [%s](%s) | `%s` |' % (
+                label, TAG, asset['browser_download_url'], command % asset['name']))
+            break
 
 content = content.replace('%TAG%', TAG)
-content = content.replace('%ARCHLINUX_PACKAGE%', ARCHLINUX[0])
-content = content.replace('%ARCHLINUX_URL%',     ARCHLINUX[1])
-content = content.replace('%DEBIAN_PACKAGE%',    DEBIAN[0])
-content = content.replace('%DEBIAN_URL%',        DEBIAN[1])
-content = content.replace('%FEDORA_PACKAGE%',    FEDORA[0])
-content = content.replace('%FEDORA_URL%',        FEDORA[1])
-content = content.replace('%OPENSUSE_PACKAGE%',  OPENSUSE[0])
-content = content.replace('%OPENSUSE_URL%',      OPENSUSE[1])
+content = content.replace('%PACKAGES_TABLE%', '\n'.join(rows))
 
 print(content)

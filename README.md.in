@@ -6,20 +6,9 @@ over the nbfc daemon's Unix socket.
 
 ## Installation
 
-- Arch Linux:
-  - [Download Latest Version %TAG%](%ARCHLINUX_URL%)
-  - Install package: `pacman -U ./%ARCHLINUX_PACKAGE%`
-- Debian / Ubuntu:
-  - [Download Latest Version %TAG%](%DEBIAN_URL%)
-  - Install package: `apt install ./%DEBIAN_PACKAGE%`
-- Fedora:
-  - [Download Latest Version %TAG%](%FEDORA_URL%)
-  - Install package: `dnf install ./%FEDORA_PACKAGE%`
-- OpenSuse (Tumbleweed):
-  - [Download Latest Version %TAG%](%OPENSUSE_URL%)
-  - Install package: `zypper install ./%OPENSUSE_PACKAGE%`
-- In general:
-  - `./install.sh` (system-wide into `/usr`; see below)
+| Operating System | Download | Command |
+|-----------------------|--------------------------------|-------------------------------------------------
+%PACKAGES_TABLE%
 
 ## Dependencies
 
