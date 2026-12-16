@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "braph93@gmx.de",
+                "Name": "Benjamin Abendroth"
+            }
+        ],
+        "Category": "System",
+        "Description": "Control NBFC fan speeds",
+        "Icon": "nbfc",
+        "Id": "org.nbfc.plasma",
+        "License": "GPL-3.0-only",
+        "Name": "NBFC",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
