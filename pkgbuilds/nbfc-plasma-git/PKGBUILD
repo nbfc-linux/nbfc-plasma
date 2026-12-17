@@ -1,28 +1,37 @@
 # Maintainer: Benjamin Abendroth <braph93@gmx.de>
 
-pkgname=nbfc-plasma
-pkgver=0.1.0
+pkgname=nbfc-plasma-git
+_pkgname=nbfc-plasma
+pkgver=0
 pkgrel=1
 pkgdesc="KDE Plasma 6 widget for NBFC-Linux"
-arch=(x86_64)
+arch=('x86_64')
 url="https://github.com/nbfc-linux/nbfc-plasma"
-license=(GPL-3.0-only)
-depends=(qt6-base qt6-declarative)
-makedepends=(cmake ninja)
+makedepends=('git' 'cmake' 'ninja')
+depends=('qt6-base' 'qt6-declarative')
+license=('GPL-3.0-or-later')
+provides=("${_pkgname}")
+conflicts=("${_pkgname}")
+source=("${_pkgname}::git+${url}.git")
+sha256sums=('SKIP')
 
 pkgver() {
-	cd /tmp/nbfc-plasma-src
-	./get_version.sh
+  cd "${srcdir}/${_pkgname}"
+
+  ./get_version.sh
 }
 
 build() {
-	cmake -B "$srcdir/build" -S /tmp/nbfc-plasma-src -G Ninja \
-		-DCMAKE_INSTALL_PREFIX=/usr
-	cmake --build "$srcdir/build"
+  cd "${srcdir}/${_pkgname}"
+
+  cmake -B build -S . -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
 }
 
 package() {
-	DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  cd "${srcdir}/${_pkgname}"
+
+  DESTDIR="$pkgdir" cmake --install build
 }
 
 # vim:set ts=2 sw=2 et:
