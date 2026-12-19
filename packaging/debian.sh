@@ -1,61 +1,105 @@
 #!/bin/bash
-# Debian/Ubuntu/Mint family. Builds the package and installs it again so the
-# declared runtime dependencies are pulled in and tested.
-
-DEST_DIR=/tmp/nbfc-plasma.build
 
 set -e
 
-cd "$(dirname "$0")/.."
-
-command -v apt-get >/dev/null || {
-  echo "Not on debian family";
-  exit 1
-}
+osr=/etc/os-release; [ -r "$osr" ] || osr=/usr/lib/os-release
+[ -r "$osr" ] || { echo "Unsupported OS"; exit 1; }
+. "$osr"
+case " ${ID:-} ${ID_LIKE:-} " in
+  *debian*|*ubuntu*) ;;  # Mint 21: ID_LIKE=ubuntu without debian
+  *) echo "Not on debian"; exit 1 ;;
+esac
 
 apt update
 
-apt install -y \
+apt install -y --no-install-recommends \
+  ca-certificates \
+  git \
   cmake \
   ninja-build \
   g++ \
   qt6-base-dev \
-  qt6-declarative-dev \
-  ruby \
-  binutils
+  qt6-declarative-dev
 
-export PATH="$(ruby -r rubygems -e 'print Gem.user_dir')/bin:$PATH"
+SRC=/tmp/nbfc-plasma-src
 
-type fpm || {
-  gem install --user-install fpm
-}
+rm -rf "$SRC"
 
-rm -rf build
+git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
 
-rm -f nbfc-plasma_*.deb
+VERSION=$(cd "$SRC" && ./get_version.sh)
+ARCH=$(dpkg --print-architecture)
 
-VERSION=$(./get_version.sh)
+rm -rf /tmp/nbfc-plasma.build /tmp/nbfc-plasma.deb-tree
 
-cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cmake -B "$SRC/build" -S "$SRC" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
 
-cmake --build build
+cmake --build "$SRC/build"
 
-rm -rf "$DEST_DIR"
+DESTDIR=/tmp/nbfc-plasma.build cmake --install "$SRC/build"
 
-DESTDIR="$DEST_DIR" cmake --install build
+DEST_DIR=/tmp/nbfc-plasma.deb-tree
 
-fpm -s dir -t deb \
-  -n nbfc-plasma \
-  -v "$VERSION" \
-  --license "GPL-3.0-only" \
-  --maintainer "Benjamin Abendroth (braph93@gmx.de)" \
-  --description "KDE Plasma 6 widget for NBFC-Linux" \
-  --url "https://github.com/nbfc-linux/nbfc-plasma" \
-  --depends "libqt6core6" \
-  --depends "libqt6qml6" \
-  --depends "qml6-module-qtquick-controls" \
-  --prefix / \
-  -C "$DEST_DIR" \
-  usr
+mkdir -p "$DEST_DIR/DEBIAN"
 
-apt install -y ./nbfc-plasma_*.deb
+cp -a /tmp/nbfc-plasma.build/usr "$DEST_DIR/"
+
+find $DEST_DIR -type f | while IFS= read -r f; do
+  if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then strip --strip-unneeded "$f"; fi
+done
+
+INSTALLED_SIZE=$(find "$DEST_DIR" -type f -not -path "$DEST_DIR/DEBIAN/*" -printf '%s\n' | awk '{s+=$1} END {printf "%d\n", s/1024}')
+
+cat > "$DEST_DIR/DEBIAN/control" <<'EOF'
+Package: nbfc-plasma
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Benjamin Abendroth <braph93@gmx.de>
+Installed-Size: @INSTALLED_SIZE@
+Depends: libc6, libstdc++6, libqt6core6, libqt6qml6, qml6-module-qtquick-controls
+Section: kde
+Priority: optional
+Homepage: https://github.com/nbfc-linux/nbfc-plasma
+Description: KDE Plasma 6 widget for NBFC-Linux
+EOF
+
+sed -i \
+  -e "s|@VERSION@|$VERSION|g" \
+  -e "s|@ARCH@|$ARCH|g" \
+  -e "s|@INSTALLED_SIZE@|$INSTALLED_SIZE|g" \
+  "$DEST_DIR/DEBIAN/control"
+
+mkdir -p "$DEST_DIR/usr/share/doc/nbfc-plasma"
+cat > "$DEST_DIR/usr/share/doc/nbfc-plasma/copyright" <<'EOF'
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: nbfc-plasma
+Source: https://github.com/nbfc-linux/nbfc-plasma
+
+Files: *
+Copyright: 2026 Benjamin Abendroth
+License: GPL-3+
+EOF
+
+BUILD_DATE=$(date +%F)
+cat > "$DEST_DIR/usr/share/doc/nbfc-plasma/changelog" <<EOF
+nbfc-plasma ($VERSION) stable; urgency=medium
+
+  * Package built on $BUILD_DATE.
+
+ -- Benjamin Abendroth <braph93@gmx.de>  $(date -R)
+EOF
+gzip -9 -n -f "$DEST_DIR/usr/share/doc/nbfc-plasma/changelog"
+
+# md5sums sorted bytewise (LC_ALL=C) like fpm/Ruby.
+(cd "$DEST_DIR" && find . -type f -not -path './DEBIAN/*' -printf '%P\n' | LC_ALL=C sort | while IFS= read -r f; do md5sum "$f"; done) > "$DEST_DIR/DEBIAN/md5sums"
+
+OUT_DIR="/root/$(basename "$0" .sh)/packages"
+
+rm -f "$OUT_DIR"/nbfc-plasma_*.deb
+
+mkdir -p "$OUT_DIR"
+
+PKG="$OUT_DIR/nbfc-plasma_${VERSION}_${ARCH}.deb"
+dpkg-deb --build --root-owner-group -Zgzip "$DEST_DIR" "$PKG"
+
+apt install -y "$PKG"

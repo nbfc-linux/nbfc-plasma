@@ -1,59 +1,101 @@
 #!/bin/bash
-# Fedora family. Builds the package and installs it again so the declared
-# runtime dependencies are pulled in and tested.
-
-DEST_DIR=/tmp/nbfc-plasma.build
 
 set -e
 
-cd "$(dirname "$0")/.."
+osr=/etc/os-release; [ -r "$osr" ] || osr=/usr/lib/os-release
+[ -r "$osr" ] || { echo "Unsupported OS"; exit 1; }
+. "$osr"
+case " ${ID:-} ${ID_LIKE:-} " in
+  *fedora*) ;;
+  *) echo "Not on fedora"; exit 1 ;;
+esac
 
-cat /etc/fedora-release || {
-  echo "Not on fedora";
-  exit 1
-}
-
-dnf install -y \
+dnf install -y --setopt=install_weak_deps=False \
+  git \
   cmake \
   ninja-build \
   gcc-c++ \
   qt6-qtbase-devel \
   qt6-qtdeclarative-devel \
-  ruby \
-  rubygems \
   rpm-build
 
-export PATH="$(ruby -r rubygems -e 'print Gem.user_dir')/bin:$PATH"
+SRC=/tmp/nbfc-plasma-src
 
-type fpm || {
-  gem install --user-install fpm
-}
+rm -rf "$SRC"
 
-rm -rf build
+git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
 
-rm -f nbfc-plasma-*.rpm
+VERSION=$(cd "$SRC" && ./get_version.sh)
 
-VERSION=$(./get_version.sh)
+SPEC=/tmp/nbfc-plasma.spec
 
-cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cat > "$SPEC" <<'EOF'
+Name: nbfc-plasma
+Version: @VERSION@
+Release: 1
+Summary: KDE Plasma 6 widget for NBFC-Linux
+License: GPL-3.0-or-later
+URL: https://github.com/nbfc-linux/nbfc-plasma
+Packager: Benjamin Abendroth <braph93@gmx.de>
+AutoReqProv: yes
+Requires: qt6-qtbase
+Requires: qt6-qtdeclarative
 
-cmake --build build
+%description
+KDE Plasma 6 widget for NBFC-Linux
 
-rm -rf "$DEST_DIR"
+%build
+cmake -B "%{_builddir}/build" -S "%{_srcdir}" -G Ninja \
+  -DCMAKE_INSTALL_PREFIX="%{_prefix}"
+cmake --build "%{_builddir}/build"
 
-DESTDIR="$DEST_DIR" cmake --install build
+%install
+DESTDIR="%{buildroot}" cmake --install "%{_builddir}/build"
+find %{buildroot} -type f | while IFS= read -r f; do
+  if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then strip --strip-unneeded "$f"; fi
+done
 
-fpm -s dir -t rpm \
-  -n nbfc-plasma \
-  -v "$VERSION" \
-  --license "GPL-3.0-only" \
-  --maintainer "Benjamin Abendroth (braph93@gmx.de)" \
-  --description "KDE Plasma 6 widget for NBFC-Linux" \
-  --url "https://github.com/nbfc-linux/nbfc-plasma" \
-  --depends "qt6-qtbase" \
-  --depends "qt6-qtdeclarative" \
-  --prefix / \
-  -C "$DEST_DIR" \
-  usr
 
-dnf install -y ./nbfc-plasma-*.rpm
+%files
+%{_libdir}/qt6/qml/org/nbfc/plasma/libnbfcplasma.so
+%{_libdir}/qt6/qml/org/nbfc/plasma/libnbfcplasmaplugin.so
+%{_libdir}/qt6/qml/org/nbfc/plasma/qmldir
+%{_libdir}/qt6/qml/org/nbfc/plasma/package/contents/ui/FanControl.qml
+%{_datadir}/plasma/plasmoids/org.nbfc.plasma/metadata.json
+%{_datadir}/plasma/plasmoids/org.nbfc.plasma/contents/images/nbfc.png
+%{_datadir}/plasma/plasmoids/org.nbfc.plasma/contents/ui/main.qml
+%{_datadir}/plasma/plasmoids/org.nbfc.plasma/contents/ui/FanControl.qml
+%{_datadir}/icons/hicolor/256x256/apps/nbfc.png
+EOF
+
+sed -i \
+  -e "s|@VERSION@|$VERSION|g" \
+  "$SPEC"
+
+cat >> "$SPEC" <<EOF
+%changelog
+* $(LC_ALL=C date '+%a %b %d %Y') Benjamin Abendroth <braph93@gmx.de> - $VERSION-1
+- Update to $VERSION
+EOF
+
+RPM_TOPDIR=/tmp/nbfc-plasma.rpm
+
+rm -rf "$RPM_TOPDIR"
+
+mkdir -p "$RPM_TOPDIR"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+
+rpmbuild \
+  --define "_topdir $RPM_TOPDIR" \
+  --define "_srcdir $SRC" \
+  -bb "$SPEC"
+
+OUT_DIR="/root/$(basename "$0" .sh)/packages"
+
+rm -f "$OUT_DIR"/nbfc-plasma-*.rpm
+
+mkdir -p "$OUT_DIR"
+
+# Version-qualified glob: keeps a debuginfo subpackage (if any) out.
+cp "$RPM_TOPDIR"/RPMS/*/nbfc-plasma-"$VERSION"-1.*.rpm "$OUT_DIR/"
+
+dnf install -y "$OUT_DIR"/nbfc-plasma-*.rpm

@@ -1,19 +1,19 @@
 #!/bin/bash
-# Arch Linux. Builds the package with makepkg and installs it again so the
-# declared runtime dependencies are pulled in and tested.
 
 set -e
 
-cd "$(dirname "$0")/.."
-
-grep -i "arch linux" /etc/os-release || {
-  echo "Not on Arch Linux";
-  exit 1
-}
+osr=/etc/os-release; [ -r "$osr" ] || osr=/usr/lib/os-release
+[ -r "$osr" ] || { echo "Unsupported OS"; exit 1; }
+. "$osr"
+case " ${ID:-} ${ID_LIKE:-} " in
+  *arch*) ;;
+  *) echo "Not on arch"; exit 1 ;;
+esac
 
 pacman -Sy
 
 pacman -S --noconfirm --needed \
+  git \
   cmake \
   ninja \
   gcc \
@@ -21,33 +21,37 @@ pacman -S --noconfirm --needed \
   qt6-base \
   qt6-declarative
 
-SRC_ROOT="$PWD"
+SRC=/tmp/nbfc-plasma-src
+
+rm -rf "$SRC" /tmp/nbfc-plasma-pkgbuild
+
+git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+
+chmod -R a+rX "$SRC"
 
 BUILD_DIR=/tmp/nbfc-plasma-pkgbuild
 
-SRC_COPY=/tmp/nbfc-plasma-src
-
-rm -rf "$BUILD_DIR" "$SRC_COPY"
-
-rm -f "$SRC_ROOT"/nbfc-plasma-*.pkg.tar.zst
-
 mkdir -p "$BUILD_DIR"
 
+# makepkg refuses to run as root and runs as nobody here; nobody needs an
+# accessible cwd and must not be locked out of a root-only directory like
+# /root, so the build happens under /tmp with world-accessible permissions.
 chmod 777 "$BUILD_DIR"
 
-# makepkg runs as nobody and cannot read /root
-cp -r "$PWD" "$SRC_COPY"
-
-chmod -R a+rX "$SRC_COPY"
-
-cp "$SRC_ROOT/pkgbuilds/nbfc-plasma-git/PKGBUILD" "$BUILD_DIR/PKGBUILD"
+cp "$SRC/pkgbuilds/nbfc-plasma-git/PKGBUILD" "$BUILD_DIR/PKGBUILD"
 
 cd "$BUILD_DIR"
 
-runuser -u nobody -- makepkg --noconfirm --nodeps
+runuser -u nobody -- makepkg -d
 
-PACKAGE=$(ls | grep pkg.tar.zst | grep -v debug | head -1)
+PKG=$(ls | grep pkg.tar.zst | grep -v debug)
 
-cp "$PACKAGE" "$SRC_ROOT/"
+OUT_DIR="/root/$(basename "$0" .sh)/packages"
 
-pacman -U --noconfirm "$PWD/$PACKAGE"
+rm -f "$OUT_DIR"/nbfc-plasma-*.pkg.tar.zst
+
+mkdir -p "$OUT_DIR"
+
+cp "$PKG" "$OUT_DIR/"
+
+pacman -U --noconfirm "$OUT_DIR/$PKG"
