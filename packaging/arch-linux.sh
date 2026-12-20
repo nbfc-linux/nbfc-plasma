@@ -21,11 +21,24 @@ pacman -S --noconfirm --needed \
   qt6-base \
   qt6-declarative
 
-SRC=/tmp/nbfc-plasma-src
+# With an argument, build that source tree instead of cloning from GitHub.
+if [ $# -ge 1 ]; then
+  [ -d "$1" ] || { echo "Not a directory: $1"; exit 1; }
+  SRC="$1"
+  # makepkg runs as nobody and fetches the PKGBUILD's git+ source itself, so
+  # hand it the local tree via git+file:// and let nobody own it. Note that
+  # git only sees the tree's committed HEAD, not uncommitted changes.
+  chown -R nobody "$SRC"
+  sed -i "s|git+\${url}\.git|git+file://$SRC|" "$SRC/pkgbuilds/nbfc-plasma-git/PKGBUILD"
+else
+  SRC=/tmp/nbfc-plasma-src
 
-rm -rf "$SRC" /tmp/nbfc-plasma-pkgbuild
+  rm -rf "$SRC"
 
-git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+  git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+fi
+
+rm -rf /tmp/nbfc-plasma-pkgbuild
 
 chmod -R a+rX "$SRC"
 
@@ -39,6 +52,10 @@ mkdir -p "$BUILD_DIR"
 chmod 777 "$BUILD_DIR"
 
 cp "$SRC/pkgbuilds/nbfc-plasma-git/PKGBUILD" "$BUILD_DIR/PKGBUILD"
+
+# makepkg runs as nobody and updates pkgver in the PKGBUILD itself; without
+# write access it warns and keeps the static pkgver=0.
+chmod 666 "$BUILD_DIR/PKGBUILD"
 
 cd "$BUILD_DIR"
 

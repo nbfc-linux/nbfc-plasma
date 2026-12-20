@@ -19,11 +19,21 @@ zypper -n --gpg-auto-import-keys install --no-recommends \
   qt6-declarative-devel \
   rpm-build
 
-SRC=/tmp/nbfc-plasma-src
+# With an argument, build that source tree instead of cloning from GitHub.
+if [ $# -ge 1 ]; then
+  [ -d "$1" ] || { echo "Not a directory: $1"; exit 1; }
+  SRC="$1"
+else
+  SRC=/tmp/nbfc-plasma-src
 
-rm -rf "$SRC"
+  rm -rf "$SRC"
 
-git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+  git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+fi
+
+# A stale host build tree (gitignored, created by out-of-tree cmake on the
+# host) must not be reused: its CMakeCache.txt records absolute host paths.
+rm -rf "$SRC/build"
 
 VERSION=$(cd "$SRC" && ./get_version.sh)
 

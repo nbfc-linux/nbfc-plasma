@@ -2,6 +2,9 @@
 
 set -e
 
+# apt (tzdata) must not prompt for interactive configuration inside the container
+export DEBIAN_FRONTEND=noninteractive
+
 osr=/etc/os-release; [ -r "$osr" ] || osr=/usr/lib/os-release
 [ -r "$osr" ] || { echo "Unsupported OS"; exit 1; }
 . "$osr"
@@ -21,16 +24,25 @@ apt install -y --no-install-recommends \
   qt6-base-dev \
   qt6-declarative-dev
 
-SRC=/tmp/nbfc-plasma-src
+# With an argument, build that source tree instead of cloning from GitHub.
+if [ $# -ge 1 ]; then
+  [ -d "$1" ] || { echo "Not a directory: $1"; exit 1; }
+  SRC="$1"
+else
+  SRC=/tmp/nbfc-plasma-src
 
-rm -rf "$SRC"
+  rm -rf "$SRC"
 
-git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+  git clone https://github.com/nbfc-linux/nbfc-plasma "$SRC"
+fi
 
 VERSION=$(cd "$SRC" && ./get_version.sh)
 ARCH=$(dpkg --print-architecture)
 
 rm -rf /tmp/nbfc-plasma.build /tmp/nbfc-plasma.deb-tree
+# A stale host build tree (gitignored, created by out-of-tree cmake on the
+# host) must not be reused: its CMakeCache.txt records absolute host paths.
+rm -rf "$SRC/build"
 
 cmake -B "$SRC/build" -S "$SRC" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
 
