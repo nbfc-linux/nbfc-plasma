@@ -7,7 +7,10 @@ pkgdesc="KDE Plasma 6 widget for NBFC-Linux"
 arch=('x86_64')
 url="https://github.com/nbfc-linux/nbfc-plasma"
 license=('GPL-3.0-or-later')
-depends=('qt6-base' 'qt6-declarative')
+# fix: namcap E: Dependency glibc/libgcc/libstdc++/hicolor-icon-theme detected
+# and not included -- the C++/C runtime sonames (libc.so.6, libgcc_s.so.1,
+# libstdc++.so.6) and the hicolor icon hierarchy need explicit runtime deps.
+depends=('qt6-base' 'qt6-declarative' 'glibc' 'libgcc' 'libstdc++' 'hicolor-icon-theme')
 makedepends=('cmake' 'ninja')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('%SHA256%')

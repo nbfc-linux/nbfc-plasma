@@ -2,6 +2,8 @@
 
 set -e
 
+cd "$(dirname "$0")"
+
 osr=/etc/os-release; [ -r "$osr" ] || osr=/usr/lib/os-release
 [ -r "$osr" ] || { echo "Unsupported OS"; exit 1; }
 . "$osr"
@@ -60,9 +62,8 @@ cmake --build "%{_builddir}/build"
 
 %install
 DESTDIR="%{buildroot}" cmake --install "%{_builddir}/build"
-find %{buildroot} -type f | while IFS= read -r f; do
-  if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then strip --strip-unneeded "$f"; fi
-done
+# fix: rpmlint W: unstripped-binary-or-object -- strip ELF binaries; strip refuses non-ELF files on its own.
+find %{buildroot} -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 
 %files
@@ -108,3 +109,5 @@ mkdir -p "$OUT_DIR"
 cp "$RPM_TOPDIR"/RPMS/*/nbfc-plasma-"$VERSION"-1.*.rpm "$OUT_DIR/"
 
 zypper -n install --allow-unsigned-rpm "$OUT_DIR"/nbfc-plasma-*.rpm
+
+test -f /usr/share/plasma/plasmoids/org.nbfc.plasma/metadata.json

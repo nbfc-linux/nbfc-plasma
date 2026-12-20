@@ -2,6 +2,8 @@
 
 set -e
 
+cd "$(dirname "$0")"
+
 # apt (tzdata) must not prompt for interactive configuration inside the container
 export DEBIAN_FRONTEND=noninteractive
 
@@ -56,12 +58,15 @@ mkdir -p "$DEST_DIR/DEBIAN"
 
 cp -a /tmp/nbfc-plasma.build/usr "$DEST_DIR/"
 
-find $DEST_DIR -type f | while IFS= read -r f; do
-  if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then strip --strip-unneeded "$f"; fi
-done
+# fix: lintian E: unstripped-binary-or-object -- strip ELF binaries; strip refuses non-ELF files on its own.
+find "$DEST_DIR" -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 INSTALLED_SIZE=$(find "$DEST_DIR" -type f -not -path "$DEST_DIR/DEBIAN/*" -printf '%s\n' | awk '{s+=$1} END {printf "%d\n", s/1024}')
 
+# fix: lintian E: extended-description-is-empty -- policy 3.4 requires an
+# extended description (indented continuation lines after the synopsis).
+# NOTE: the comment must stay OUTSIDE the control-file heredoc below; '#'
+# lines inside it end up in DEBIAN/control and break dpkg-deb parsing.
 cat > "$DEST_DIR/DEBIAN/control" <<'EOF'
 Package: nbfc-plasma
 Version: @VERSION@
@@ -73,6 +78,10 @@ Section: kde
 Priority: optional
 Homepage: https://github.com/nbfc-linux/nbfc-plasma
 Description: KDE Plasma 6 widget for NBFC-Linux
+ A KDE Plasma 6 plasmoid that displays and controls the fans of the
+ system via the nbfc-linux daemon. Each detected fan gets a slider
+ plus an automatic-mode checkbox; every change is applied with a
+ single 'nbfc set' invocation.
 EOF
 
 sed -i \
@@ -115,3 +124,5 @@ PKG="$OUT_DIR/nbfc-plasma_${VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group -Zgzip "$DEST_DIR" "$PKG"
 
 apt install -y "$PKG"
+
+test -f /usr/share/plasma/plasmoids/org.nbfc.plasma/metadata.json
