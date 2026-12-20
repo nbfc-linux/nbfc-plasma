@@ -35,11 +35,12 @@ qt_add_qml_module(nbfcplasma
   SOURCES
     src/nbfc_client.cpp
     src/nbfc_client.h
-    src/service_control.cpp
-    src/service_control.h
+    # Vendored nbfc client library (update_nbfc_lib.sh); C sources compile
+    # with the C compiler — project() above enables the C language.
+    src/nbfc.c
+    src/nbfc.h
     src/nxjson.c
     src/nxjson.h
-    src/send.h
     src/log.h
   QML_FILES
     package/contents/ui/main.qml

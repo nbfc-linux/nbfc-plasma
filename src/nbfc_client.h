@@ -9,8 +9,10 @@
 #include <qqmlregistration.h>
 #endif
 #include <QVariantList>
-#include <QString>
 
+// Thin QML bridge around the vendored nbfc client library (nbfc.h): the
+// library resolves the daemon socket itself and speaks the nbfc protocol;
+// this class only adapts it to QML (property/invokable surface).
 class NbfcClient : public QObject {
   Q_OBJECT
   QML_ELEMENT
@@ -29,9 +31,6 @@ signals:
   void fansChanged();
 
 private:
-  QString socket_path();
-
-  QString m_socket_path;
   QVariantList m_fans;
 };
 
