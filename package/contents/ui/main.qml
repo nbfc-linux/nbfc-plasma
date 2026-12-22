@@ -34,6 +34,10 @@ PlasmoidItem {
         Accessible.name: Plasmoid.title
         Accessible.role: Accessible.Button
 
+        // The panel sizes the compact representation from its implicit
+        // size; Layout.minimumWidth alone leaves it at zero width.
+        implicitWidth: Kirigami.Units.gridUnit * 2
+        implicitHeight: Kirigami.Units.gridUnit * 2
         Layout.minimumWidth: Kirigami.Units.gridUnit * 2
         Layout.minimumHeight: Kirigami.Units.gridUnit * 2
 
