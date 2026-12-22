@@ -10,6 +10,12 @@ over the nbfc daemon's Unix socket.
 |-----------------------|--------------------------------|-------------------------------------------------
 %PACKAGES_TABLE%
 
+Arch Linux users can also install the plasmoid from the Arch User Repository:
+
+```sh
+yay -S nbfc-plasma
+```
+
 ## Dependencies
 
 - nbfc-linux (daemon; the `nbfc` client must be in PATH)
