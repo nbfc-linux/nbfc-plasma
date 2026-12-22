@@ -34,12 +34,14 @@ def handle(conn):
     req = json.loads(line.decode())
     cmd = req.get("Command")
 
+    # log every request so the evidence log shows what the UI sent
+    with open(LOG, "a") as f:
+        f.write(json.dumps(req, sort_keys=True) + "\n")
+
     if cmd == "status":
         resp = {"Status": "OK", "PID": 1234, "SelectedConfigId": "test",
                 "ReadOnly": False, "Fans": FANS}
     elif cmd == "set-fan-speed":
-        with open(LOG, "a") as f:
-            f.write(json.dumps(req, sort_keys=True) + "\n")
         resp = {"Status": "OK"}
     else:
         resp = {"Error": "unknown command"}
