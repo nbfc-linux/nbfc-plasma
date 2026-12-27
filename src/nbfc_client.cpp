@@ -40,7 +40,9 @@ void NbfcClient::refresh() {
 
 void NbfcClient::setFanSpeed(int fan, double speed) {
   // -1 selects auto mode (see nbfc.h); the QML Auto checkbox sends -1.
+  // check=false: every slider step fires this at the daemon; skipping the
+  // reply validation keeps the drag path fast (fire and forget).
   struct NBFC_Error error;
-  if (NBFC_SetFanSpeed(fan, (float) speed, &error) != 0)
+  if (NBFC_SetFanSpeed(fan, (float) speed, false, &error) != 0)
     WARN("Could not set fan speed: %s", error.message);
 }
