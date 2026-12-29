@@ -18,20 +18,32 @@ class NbfcClient : public QObject {
   QML_ELEMENT
 
   Q_PROPERTY(QVariantList fans READ fans NOTIFY fansChanged)
+  // Whether the last status query reached the daemon; false makes the
+  // popup show "NBFC-Linux not running" instead of the fan rows.
+  Q_PROPERTY(bool daemonRunning READ daemonRunning NOTIFY daemonRunningChanged)
+  Q_PROPERTY(bool readOnly READ readOnly NOTIFY readOnlyChanged)
 
 public:
   explicit NbfcClient(QObject* parent = nullptr);
 
   QVariantList fans() const;
+  bool daemonRunning() const;
+  bool readOnly() const;
 
   Q_INVOKABLE void refresh();
-  Q_INVOKABLE void setFanSpeed(int fan, double speed);
+  // speed: integer 0-100, or -1 for auto mode. Fractions never cross into
+  // the client bridge.
+  Q_INVOKABLE void setFanSpeed(int fan, int speed);
 
 signals:
   void fansChanged();
+  void daemonRunningChanged();
+  void readOnlyChanged();
 
 private:
   QVariantList m_fans;
+  bool m_daemonRunning = false;
+  bool m_readOnly = false;
 };
 
 #endif

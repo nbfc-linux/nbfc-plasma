@@ -34,6 +34,10 @@ PlasmoidItem {
         Accessible.name: Plasmoid.title
         Accessible.role: Accessible.Button
 
+        // Spec: right click opens the same popup as left click; the applet
+        // defines no context menu and no quit entry of its own.
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+
         // The panel sizes the compact representation from its implicit
         // size; Layout.minimumWidth alone leaves it at zero width.
         implicitWidth: Kirigami.Units.gridUnit * 2
@@ -52,22 +56,44 @@ PlasmoidItem {
     }
 
     fullRepresentation: PlasmaExtras.Representation {
-        Layout.preferredWidth: fanRow.implicitWidth + Kirigami.Units.largeSpacing * 2
-        Layout.preferredHeight: fanRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+        Layout.preferredWidth: popupColumn.implicitWidth + Kirigami.Units.largeSpacing * 2
+        Layout.preferredHeight: popupColumn.implicitHeight + Kirigami.Units.largeSpacing * 2
 
-        contentItem: RowLayout {
-            id: fanRow
-            spacing: 12
+        contentItem: ColumnLayout {
+            id: popupColumn
+            spacing: 8
 
-            Repeater {
-                model: nbfcClient.fans
+            // Spec: read-only service adds a notice; the controls stay active.
+            PlasmaComponents.Label {
+                visible: nbfcClient.readOnly
+                text: i18n("Service is read-only")
+                Layout.alignment: Qt.AlignHCenter
+            }
 
-                delegate: FanControl {
-                    fanIndex: index
-                    client: nbfcClient
-                    speed: modelData.RequestedSpeed
-                    autoMode: modelData.AutoMode
+            RowLayout {
+                visible: nbfcClient.daemonRunning
+                spacing: 12
+
+                Repeater {
+                    model: nbfcClient.fans
+
+                    delegate: FanControl {
+                        fanIndex: index
+                        client: nbfcClient
+                        fanName: modelData.Name
+                        speed: modelData.RequestedSpeed
+                        currentSpeed: modelData.CurrentSpeed
+                        temperature: modelData.Temperature
+                        autoMode: modelData.AutoMode
+                    }
                 }
+            }
+
+            // Spec: an unreachable daemon is reported here; the icon stays normal.
+            PlasmaComponents.Label {
+                visible: !nbfcClient.daemonRunning
+                text: i18n("NBFC-Linux not running")
+                Layout.alignment: Qt.AlignHCenter
             }
         }
     }
